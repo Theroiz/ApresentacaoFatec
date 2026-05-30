@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador Interativo: Hardware e Enlace Sem Fio</title>
+    <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { 
+            background-color: #0f172a; 
+            color: #f8fafc; 
+            font-family: 'Urbanist', sans-serif;
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .header { text-align: center; margin-bottom: 20px; z-index: 10; }
+        .header h1 { color: #06b6d4; font-size: 32px; letter-spacing: 1px; }
+        .header p { color: #94a3b8; font-size: 18px; }
+
+        .container {
+            width: 90%;
+            max-width: 1200px;
+            background: #1e293b;
+            border-radius: 16px;
+            border: 1px solid #334155;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Área de Controles */
+        .controls {
+            background: #0b1120;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #334155;
+        }
+
+        .control-group { display: flex; gap: 10px; align-items: center; }
+        .control-label { color: #cbd5e1; font-weight: 600; margin-right: 10px; font-size: 16px; }
+
+        .btn {
+            background: #1e293b;
+            color: #94a3b8;
+            border: 1px solid #475569;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-family: 'Urbanist', sans-serif;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover { background: #334155; color: #fff; }
+        
+        /* Estado Ativo do Botão */
+        .btn.active {
+            background: rgba(6, 182, 212, 0.2);
+            color: #06b6d4;
+            border-color: #06b6d4;
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.3);
+        }
+
+        /* Canvas de Animação */
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: 500px;
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+        }
+
+        canvas { display: block; width: 100%; height: 100%; }
+
+        /* Rótulos Flutuantes (HTML overlay) */
+        .device-label {
+            position: absolute;
+            background: rgba(2, 6, 23, 0.8);
+            border: 1px solid #06b6d4;
+            padding: 10px 15px;
+            border-radius: 8px;
+            color: #fff;
+            text-align: center;
+            pointer-events: none;
+            transform: translate(-50%, -100%);
+        }
+        .device-label i { display: block; font-size: 24px; color: #06b6d4; margin-bottom: 5px; }
+        .device-label span { font-size: 14px; font-weight: 700; display: block; }
+        .device-label small { font-size: 11px; color: #94a3b8; }
+
+        #label-ap { top: 40%; left: 15%; }
+        #label-nic { top: 40%; left: 85%; }
+
+        /* Botão para voltar à apresentação (Opcional) */
+        .back-btn { position: fixed; bottom: 20px; left: 20px; text-decoration: none; color: #94a3b8; font-size: 16px; transition: 0.3s; }
+        .back-btn:hover { color: #06b6d4; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Camada de Enlace e Hardware Sem Fio</h1>
+        <p>Demonstração Prática: Transmissão de Ondas RF</p>
+    </div>
+
+    <div class="container">
+        <div class="controls">
+            <div class="control-group">
+                <span class="control-label">Frequência RF:</span>
+                <button class="btn active" id="btn-24ghz" onclick="setFreq('2.4')">2.4 GHz (Longo Alcance)</button>
+                <button class="btn" id="btn-5ghz" onclick="setFreq('5')">5 GHz (Alta Velocidade)</button>
+            </div>
+            <div class="control-group">
+                <span class="control-label">Tipo de Antena:</span>
+                <button class="btn active" id="btn-omni" onclick="setAntenna('omni')">Omnidirecional</button>
+                <button class="btn" id="btn-dir" onclick="setAntenna('dir')">Direcional (Focada)</button>
+            </div>
+            <div class="control-group">
+                <span class="control-label">Tecnologia:</span>
+                <button class="btn active" id="btn-siso" onclick="setMIMO(false)">SISO (Padrão)</button>
+                <button class="btn" id="btn-mimo" onclick="setMIMO(true)">MIMO (Múltiplos Fluxos)</button>
+            </div>
+        </div>
+
+        <div class="canvas-container" id="canvas-container">
+            <canvas id="simCanvas"></canvas>
+            
+            <div class="device-label" id="label-ap">
+                <i class="fa-solid fa-router"></i>
+                <span>Access Point (AP)</span>
+                <small>Transmissor (Tx)</small>
+            </div>
+            
+            <div class="device-label" id="label-nic">
+                <i class="fa-solid fa-laptop"></i>
+                <span>Placa de Rede (NIC)</span>
+                <small>Receptor (Rx)</small>
+            </div>
+        </div>
+    </div>
+
+    <a href="#" class="back-btn" onclick="window.close()"><i class="fa-solid fa-arrow-left"></i> Fechar Simulação</a>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvas-container');
+
+        // Estado da Simulação
+        let state = {
+            freq: '2.4',      // '2.4' ou '5'
+            antenna: 'omni',  // 'omni' ou 'dir'
+            mimo: false       // booleano
+        };
+
+        let frameCount = 0;
+
+        // Ajusta o tamanho do canvas
+        function resize() {
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Funções para mudar o estado pelos botões
+        function setFreq(val) {
+            state.freq = val;
+            document.getElementById('btn-24ghz').classList.toggle('active', val === '2.4');
+            document.getElementById('btn-5ghz').classList.toggle('active', val === '5');
+        }
+
+        function setAntenna(val) {
+            state.antenna = val;
+            document.getElementById('btn-omni').classList.toggle('active', val === 'omni');
+            document.getElementById('btn-dir').classList.toggle('active', val === 'dir');
+        }
+
+        function setMIMO(val) {
+            state.mimo = val;
+            document.getElementById('btn-siso').classList.toggle('active', val === false);
+            document.getElementById('btn-mimo').classList.toggle('active', val === true);
+        }
+
+        // Loop de Animação
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Coordenadas dos dispositivos baseadas no tamanho da tela
+            const startX = canvas.width * 0.15;
+            const startY = canvas.height * 0.5;
+            const targetX = canvas.width * 0.85;
+            const targetY = canvas.height * 0.5;
+
+            // Variáveis influenciadas pela frequência (5GHz é mais rápido e com ondas mais juntas)
+            const speed = state.freq === '5' ? 4 : 2;
+            const waveGap = state.freq === '5' ? 25 : 50;
+            const maxRadius = canvas.width * 0.8;
+
+            frameCount += speed;
+
+            // Lógica do MIMO (SISO = 1 antena; MIMO = 3 antenas)
+            const streams = state.mimo ? 3 : 1;
+            const offsetsY = state.mimo ? [-40, 0, 40] : [0];
+            const colors = ['rgba(6, 182, 212, ', 'rgba(168, 85, 247, ', 'rgba(59, 130, 246, ']; // Cores diferentes pro MIMO
+
+            // Desenhar as ondas (Camada Física)
+            for (let s = 0; s < streams; s++) {
+                let currentY = startY + offsetsY[s];
+                let colorBase = state.mimo ? colors[s] : colors[0];
+
+                for (let r = (frameCount % waveGap); r < maxRadius; r += waveGap) {
+                    // Cálculo de opacidade: fica invisível conforme se afasta
+                    let opacity = 1 - (r / maxRadius);
+                    if (opacity < 0) opacity = 0;
+
+                    ctx.beginPath();
+                    ctx.strokeStyle = colorBase + opacity + ')';
+                    ctx.lineWidth = 2.5;
+
+                    if (state.antenna === 'omni') {
+                        // Omnidirecional (ondas em semicírculo aberto)
+                        ctx.arc(startX, currentY, r, -Math.PI/2, Math.PI/2);
+                    } else {
+                        // Direcional (Feixe concentrado em direção ao PC)
+                        let angle = Math.PI / 6; // 30 graus
+                        
+                        // Direcionar levemente se for MIMO para atingir o receptor
+                        let angleOffset = state.mimo ? (s - 1) * 0.05 : 0;
+                        
+                        ctx.arc(startX, currentY, r, -angle + angleOffset, angle + angleOffset);
+                    }
+                    ctx.stroke();
+                }
+            }
+
+            // Desenhar representação gráfica dos Dispositivos para ancoragem visual
+            // Roteador
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = '#06b6d4';
+            ctx.lineWidth = 2;
+            ctx.fillRect(startX - 15, startY - 20, 30, 40);
+            ctx.strokeRect(startX - 15, startY - 20, 30, 40);
+            // Antenas do Roteador (mostra 3 se MIMO, 1 se SISO)
+            for (let s = 0; s < streams; s++) {
+                ctx.beginPath();
+                ctx.moveTo(startX, startY - 20 + (offsetsY[s]*0.5) );
+                ctx.lineTo(startX + (state.mimo ? offsetsY[s]*0.3 : 0), startY - 40 + (offsetsY[s]*0.5));
+                ctx.stroke();
+            }
+
+            // Placa de Rede / PC
+            ctx.fillRect(targetX - 10, targetY - 20, 20, 40);
+            ctx.strokeRect(targetX - 10, targetY - 20, 20, 40);
+
+            requestAnimationFrame(animate);
+        }
+
+        // Inicia a animação
+        animate();
+    </script>
+</body>
+</html>
